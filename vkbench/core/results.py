@@ -18,9 +18,16 @@ class EvalRecord:
     speedup: float | None
     error: str | None
     timestamp: str
+    backend: str | None = None
+    profile: Dict[str, float] | None = None
+    arch_hash: str | None = None
+    contrarian_arch: str | None = None
+    contrarian_arch_hash: str | None = None
+    signature: Dict[str, Any] | None = None
+    scores: Dict[str, Any] | None = None
 
     def to_json(self) -> Dict[str, Any]:
-        return {
+        payload: Dict[str, Any] = {
             "task": self.task,
             "arch": self.arch,
             "model": self.model,
@@ -31,6 +38,21 @@ class EvalRecord:
             "error": self.error,
             "timestamp": self.timestamp,
         }
+        if self.backend is not None:
+            payload["backend"] = self.backend
+        if self.profile is not None:
+            payload["profile"] = self.profile
+        if self.arch_hash is not None:
+            payload["arch_hash"] = self.arch_hash
+        if self.contrarian_arch is not None:
+            payload["contrarian_arch"] = self.contrarian_arch
+        if self.contrarian_arch_hash is not None:
+            payload["contrarian_arch_hash"] = self.contrarian_arch_hash
+        if self.signature is not None:
+            payload["signature"] = self.signature
+        if self.scores is not None:
+            payload["scores"] = self.scores
+        return payload
 
 
 def utc_now_iso() -> str:

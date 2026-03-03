@@ -1,0 +1,33 @@
+name: ffn_swiglu_small
+description: FFN SwiGLU, out = (silu(xW1) * (xW2))W3
+op: ffn_swiglu
+inputs:
+  - name: x
+    shape: [t, d]
+    dtype: float32
+    generator: normal
+  - name: w1
+    shape: [d, h]
+    dtype: float32
+    generator: normal
+  - name: w2
+    shape: [d, h]
+    dtype: float32
+    generator: normal
+  - name: w3
+    shape: [h, d]
+    dtype: float32
+    generator: normal
+outputs:
+  - name: out
+    shape: [t, d]
+    dtype: float32
+reference: ffn_swiglu_small
+baseline_kernel: ffn_swiglu_small.dsl
+metrics:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+params:
+  t: [8]
+  d: [8, 16]
+  h: [16, 32]

@@ -7,6 +7,8 @@ from typing import Any, Dict, List
 import numpy as np
 import yaml
 
+from vkbench.reference import ops as ref_ops
+
 
 ROOT = Path(__file__).resolve().parent.parent
 TASK_DIR = ROOT / "tasks"
@@ -28,6 +30,7 @@ class TaskSpec:
     inputs: List[IOSpec]
     outputs: List[IOSpec]
     reference: str
+    op: str | None
     baseline_kernel: str
     metrics: Dict[str, float]
     params: Dict[str, Any]
@@ -97,6 +100,7 @@ def load_task_file(path: Path) -> TaskSpec:
         inputs=[IOSpec(**item) for item in raw["inputs"]],
         outputs=[IOSpec(**item) for item in raw["outputs"]],
         reference=raw["reference"],
+        op=raw.get("op"),
         baseline_kernel=baseline_text,
         metrics=raw.get("metrics", {"atol": 1e-5, "rtol": 1e-4}),
         params=raw.get("params", {}),
@@ -130,14 +134,29 @@ def run_reference(task: TaskSpec, inputs: Dict[str, np.ndarray], params: Dict[st
     if task.reference == "reduce_sum":
         return {"out": np.array([np.sum(inputs["x"], dtype=np.float32)], dtype=np.float32)}
     if task.reference == "matmul_small":
-        return {"C": (inputs["A"] @ inputs["B"]).astype(np.float32)}
+        return {"C": ref_ops.matmul(inputs["A"], inputs["B"])}
     if task.reference == "rmsnorm":
         x = inputs["x"].astype(np.float32)
         weight = inputs["weight"].astype(np.float32)
         eps = float(params.get("eps", 1e-5))
-        denom = np.sqrt(np.mean(np.square(x), dtype=np.float32) + eps).astype(np.float32)
-        y = (x / denom) * weight
-        return {"y": y.astype(np.float32)}
+        return {"y": ref_ops.rmsnorm(x.reshape(1, -1), weight=weight, eps=eps).reshape(-1).astype(np.float32)}
+    if task.reference == "sdpa_small":
+        return {"out": ref_ops.sdpa(inputs["q"], inputs["k"], inputs["v"])}
+    if task.reference == "flashattn_fwd_small":
+        block = int(params.get("block", 4))
+        return {"out": ref_ops.flashattn_like(inputs["q"], inputs["k"], inputs["v"], block=block)}
+    if task.reference == "ffn_swiglu_small":
+        return {"out": ref_ops.swiglu_ffn(inputs["x"], inputs["w1"], inputs["w2"], inputs["w3"])}
+    if task.reference == "fused_rmsnorm_residual":
+        eps = float(params.get("eps", 1e-5))
+        return {
+            "y": ref_ops.fused_rmsnorm_residual(
+                inputs["x"],
+                inputs["residual"],
+                inputs["weight"],
+                eps=eps,
+            )
+        }
     raise ValueError(f"Unknown reference function '{task.reference}'")
 
 

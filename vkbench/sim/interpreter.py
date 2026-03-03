@@ -7,6 +7,7 @@ from typing import Any, Dict, List
 import numpy as np
 
 from vkbench.core.arch import ArchSpec
+from vkbench.reference import ops as ref_ops
 from vkbench.sim.cycles import CycleCounter
 from vkbench.sim.dsl import ForLoop, Instruction, Node, parse_program
 from vkbench.sim.machine import MachineError, MachineState
@@ -235,6 +236,58 @@ class Interpreter:
             state.scalar_regs[dst] = float(np.sqrt(np.float32(v)))
             counter.alu("ssqrt")
             return
+        if op == "sdpa_fwd":
+            out_name, q_name, k_name, v_name, t_expr, d_expr = a
+            t = self._int_eval(t_expr, state, env)
+            d = self._int_eval(d_expr, state, env)
+            q = state.get_mem(q_name).reshape(t, d)
+            k = state.get_mem(k_name).reshape(t, d)
+            v = state.get_mem(v_name).reshape(t, d)
+            out = ref_ops.sdpa(q, k, v)
+            self._write_tensor(state, out_name, out)
+            counter.global_mem(int(4 * t * d))
+            counter.alu("vfma", elements=int(4 * t * t * d))
+            return
+        if op == "flashattn_fwd":
+            out_name, q_name, k_name, v_name, t_expr, d_expr, block_expr = a
+            t = self._int_eval(t_expr, state, env)
+            d = self._int_eval(d_expr, state, env)
+            block = self._int_eval(block_expr, state, env)
+            q = state.get_mem(q_name).reshape(t, d)
+            k = state.get_mem(k_name).reshape(t, d)
+            v = state.get_mem(v_name).reshape(t, d)
+            out = ref_ops.flashattn_like(q, k, v, block=block)
+            self._write_tensor(state, out_name, out)
+            counter.global_mem(int(4 * t * d))
+            counter.alu("vfma", elements=int(3 * t * t * d))
+            return
+        if op == "ffn_swiglu":
+            out_name, x_name, w1_name, w2_name, w3_name, t_expr, d_expr, h_expr = a
+            t = self._int_eval(t_expr, state, env)
+            d = self._int_eval(d_expr, state, env)
+            h = self._int_eval(h_expr, state, env)
+            x = state.get_mem(x_name).reshape(t, d)
+            w1 = state.get_mem(w1_name).reshape(d, h)
+            w2 = state.get_mem(w2_name).reshape(d, h)
+            w3 = state.get_mem(w3_name).reshape(h, d)
+            out = ref_ops.swiglu_ffn(x, w1, w2, w3)
+            self._write_tensor(state, out_name, out)
+            counter.global_mem(int((x.size + w1.size + w2.size + w3.size + out.size)))
+            counter.alu("vfma", elements=int(6 * t * d * h))
+            return
+        if op == "fused_rmsnorm_residual":
+            out_name, x_name, r_name, weight_name, t_expr, d_expr, eps_expr = a
+            t = self._int_eval(t_expr, state, env)
+            d = self._int_eval(d_expr, state, env)
+            eps = self._eval(eps_expr, state, env)
+            x = state.get_mem(x_name).reshape(t, d)
+            r = state.get_mem(r_name).reshape(t, d)
+            w = state.get_mem(weight_name).reshape(d)
+            out = ref_ops.fused_rmsnorm_residual(x, r, w, eps=float(eps))
+            self._write_tensor(state, out_name, out)
+            counter.global_mem(int(x.size + r.size + w.size + out.size))
+            counter.alu("vfma", elements=int(6 * t * d))
+            return
         raise ExecutionError(f"Line {ins.line}: unknown op '{op}'")
 
     def _check_n(self, n: int, line: int) -> None:
@@ -242,3 +295,11 @@ class Interpreter:
             raise ExecutionError(f"Line {line}: vector width n must be > 0")
         if n > self.arch.simd_width:
             raise ExecutionError(f"Line {line}: n={n} exceeds SIMD width {self.arch.simd_width}")
+
+    def _write_tensor(self, state: MachineState, name: str, value: np.ndarray) -> None:
+        target = state.get_mem(name)
+        if target.shape != value.shape:
+            raise ExecutionError(
+                f"Tensor shape mismatch writing '{name}': expected {target.shape}, got {value.shape}"
+            )
+        target[...] = value.astype(np.float32)
