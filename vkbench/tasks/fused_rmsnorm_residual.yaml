@@ -1,0 +1,29 @@
+name: fused_rmsnorm_residual
+description: Fused op y = rmsnorm(x + residual) * weight
+op: fused_rmsnorm_residual
+inputs:
+  - name: x
+    shape: [t, d]
+    dtype: float32
+    generator: normal
+  - name: residual
+    shape: [t, d]
+    dtype: float32
+    generator: normal
+  - name: weight
+    shape: [d]
+    dtype: float32
+    generator: uniform
+outputs:
+  - name: y
+    shape: [t, d]
+    dtype: float32
+reference: fused_rmsnorm_residual
+baseline_kernel: fused_rmsnorm_residual.dsl
+metrics:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+params:
+  t: [8]
+  d: [8, 16]
+  eps: 1.0e-5

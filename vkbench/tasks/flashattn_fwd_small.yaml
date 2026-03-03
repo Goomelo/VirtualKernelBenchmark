@@ -1,0 +1,29 @@
+name: flashattn_fwd_small
+description: FlashAttention-like forward with online softmax block algorithm
+op: flashattn_fwd
+inputs:
+  - name: q
+    shape: [t, d]
+    dtype: float32
+    generator: normal
+  - name: k
+    shape: [t, d]
+    dtype: float32
+    generator: normal
+  - name: v
+    shape: [t, d]
+    dtype: float32
+    generator: normal
+outputs:
+  - name: out
+    shape: [t, d]
+    dtype: float32
+reference: flashattn_fwd_small
+baseline_kernel: flashattn_fwd_small.dsl
+metrics:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+params:
+  t: [8]
+  d: [8, 16]
+  block: 4

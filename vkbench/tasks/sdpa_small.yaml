@@ -1,0 +1,28 @@
+name: sdpa_small
+description: Scaled dot-product attention forward, out = softmax(QK^T/sqrt(d))V
+op: sdpa
+inputs:
+  - name: q
+    shape: [t, d]
+    dtype: float32
+    generator: normal
+  - name: k
+    shape: [t, d]
+    dtype: float32
+    generator: normal
+  - name: v
+    shape: [t, d]
+    dtype: float32
+    generator: normal
+outputs:
+  - name: out
+    shape: [t, d]
+    dtype: float32
+reference: sdpa_small
+baseline_kernel: sdpa_small.dsl
+metrics:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+params:
+  t: [8]
+  d: [8, 16]
