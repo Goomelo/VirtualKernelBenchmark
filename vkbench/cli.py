@@ -5,6 +5,9 @@ from pathlib import Path
 import typer
 
 from vkbench.analysis.contrarian_arch import list_contrarian_arch_ids
+from vkbench.analysis.harness import default_plan_template, load_plan, run_plan
+from vkbench.analysis.report import generate_report, load_jsonl
+from vkbench.analysis.robustness import compute_invariance
 from vkbench.backends import available_backends
 from vkbench.core.arch import builtin_arch_registry
 from vkbench.core.arch_v2 import builtin_arch_v2_registry
@@ -46,6 +49,60 @@ def list_models_cmd() -> None:
 def list_contrarian_arch_cmd() -> None:
     for arch_id in list_contrarian_arch_ids():
         typer.echo(arch_id)
+
+
+@app.command("plan-template")
+def plan_template_cmd(
+    out: Path = typer.Option(..., "--out", help="Path to write plan template JSON."),
+) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    import json
+
+    out.write_text(json.dumps(default_plan_template(), indent=2, sort_keys=True), encoding="utf-8")
+    typer.echo(f"plan template written: {out}")
+
+
+@app.command("run-plan")
+def run_plan_cmd(
+    plan: Path = typer.Option(..., "--plan", help="Experiment plan JSON path."),
+) -> None:
+    loaded = load_plan(plan)
+    ret = run_plan(loaded)
+    typer.echo(
+        f"plan={ret['name']} records={ret['record_count']} tasks={ret['task_count']} "
+        f"models={ret['model_count']} archs={ret['arch_count']}"
+    )
+    typer.echo(f"artifacts written: {ret['output_dir']}")
+
+
+@app.command("report")
+def report_cmd(
+    in_path: Path = typer.Option(..., "--in", help="Input results.jsonl path."),
+    out: Path = typer.Option(..., "--out", help="Output report directory."),
+    plan: Path | None = typer.Option(None, "--plan", help="Optional plan.json path."),
+) -> None:
+    ret = generate_report(results_path=in_path, out_dir=out, plan_path=plan)
+    typer.echo(
+        f"report generated: records={ret['record_count']} "
+        f"tables=[{ret['table1_rows']},{ret['table2_rows']},{ret['table3_rows']},{ret['table4_rows']}]"
+    )
+    typer.echo(f"report dir: {out}")
+
+
+@app.command("robustness")
+def robustness_cmd(
+    in_path: Path = typer.Option(..., "--in", help="Input results.jsonl path."),
+    out: Path = typer.Option(..., "--out", help="Output directory."),
+) -> None:
+    import json
+
+    rows = load_jsonl(in_path)
+    metrics = compute_invariance(rows)
+    out.mkdir(parents=True, exist_ok=True)
+    out_path = out / "robustness_invariance.json"
+    out_path.write_text(json.dumps(metrics, indent=2, sort_keys=True), encoding="utf-8")
+    typer.echo(f"robustness groups={metrics['overall']['group_count']}")
+    typer.echo(f"invariance written: {out_path}")
 
 
 @app.command("eval")

@@ -1,17 +1,15 @@
 # vkbench (Virtual Kernel Bench)
 
-`vkbench` 是一个轻量、可复现的 LLM kernel 评测框架：  
-把模型输出的 kernel DSL 放到自定义虚拟硬件上解释执行，并给出正确性与 cycles 性能指标。
+`vkbench` is a lightweight and extensible benchmark framework for evaluating model-generated kernels on virtual hardware cmodels.
 
-## 特性
+This repository keeps the original DSL interpreter path and incrementally adds:
 
-- 轻量 cycle model simulator（无 GPU、无系统级编译依赖）
-- 可插拔 model adapter（内置 `dummy`，预留 `openai_stub`）
-- 统一任务格式（YAML）+ 参考实现（NumPy）+ baseline kernel（DSL）
-- 评测闭环：`generate -> parse/execute -> correctness -> cycles/speedup -> summary`
-- 硬件变体 registry（内置 3 个 arch）
+- `ArchSpecV2` (GPU/TPU/NPU-like layered architecture description)
+- pluggable simulator backends (`interp`, `pipeline`)
+- a minimal structured IR (`ProgramIR/KernelIR/OpIR`)
+- new complex tasks (SDPA, flash-attn-like, SwiGLU FFN, fused RMSNorm+residual)
 
-## 安装
+## Install
 
 ```bash
 python -m venv .venv
@@ -19,110 +17,115 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-## 快速开始
-
-列出任务与架构：
+## Quick Start
 
 ```bash
 vkbench list-tasks
 vkbench list-arch
+vkbench list-sim
+vkbench list-models
 ```
 
-单任务评测：
+Evaluate one task with default interpreter backend:
 
 ```bash
-vkbench eval --task elementwise_add --arch simd8_spad4k --model dummy --k 1 --out results/
+vkbench eval --task elementwise_add --arch simd8_spad4k --model dummy --backend interp --k 1 --out results/
 ```
 
-全任务评测：
+Switch to pipeline backend with IR model adapter:
 
 ```bash
-vkbench eval --all --arch simd8_spad4k --model dummy --k 1 --out results_all/
+vkbench eval --task elementwise_add --arch simd8_spad4k --model dummy_ir --backend pipeline --k 1 --out results_pipeline/
 ```
 
-## 输出格式
-
-- `results.jsonl`：每行一条 trial 记录
-- `summary.json` / `summary.md`：聚合结果
-
-`results.jsonl` 示例（单行）：
-
-```json
-{"task":"relu","arch":"simd8_spad4k","model":"dummy","trial_id":0,"correct":true,"cycles":272.0,"speedup":1.0,"error":null,"timestamp":"2026-03-03T07:00:00+00:00"}
-```
-
-## DSL 概览（MVP）
-
-支持的核心指令：
-
-- 内存：`vload`, `vstore`, `sload`, `sstore`
-- scratchpad：`spad_alloc`, `vload_spad`, `vstore_spad`
-- 向量 ALU：`vadd`, `vmul`, `vfma`, `vrelu`, `vscale`, `vadd_scalar`, `vreduce_sum`
-- 标量 ALU：`smov`, `sadd`, `ssub`, `smul`, `sdiv`, `ssqrt`
-- 循环：`for i in start:end:step` + `endfor`
-
-## 硬件模型
-
-每个 arch 定义：
-
-- SIMD 宽度
-- scratchpad 大小
-- global/scratch memory 延迟与带宽
-- 各类 ALU 指令开销
-
-内置 arch：
-
-- `simd8_spad4k`
-- `simd16_spad4k`
-- `simd16_spad16k`
-
-## 如何新增任务
-
-1. 在 `vkbench/tasks/` 新增 YAML（字段参考现有 5 个任务）。
-2. 在 `vkbench/baselines/` 新增 baseline `.dsl` 并在 YAML 中引用。
-3. 在 `vkbench/core/task.py` 的 `run_reference` 中添加 NumPy reference 分支。
-4. 运行：
+Evaluate all tasks:
 
 ```bash
-vkbench eval --task <new_task> --arch simd8_spad4k --model dummy --k 1
+vkbench eval --all --arch simd16_spad16k --model dummy --backend interp --k 1 --out results_all/
 ```
 
-## 如何新增硬件变体
+## Backward Compatibility
 
-在 `vkbench/core/arch.py` 的 `builtin_arch_registry()` 增加 `ArchSpec` 条目，然后：
+- Existing DSL parser/interpreter remains default backend (`interp`).
+- Existing CLI commands still work; new flags are optional.
+- `results.jsonl`/`summary.json`/`summary.md` schema remains backward compatible.
+  - Optional new fields in JSONL: `backend`, `profile`.
 
-```bash
-vkbench list-arch
-vkbench eval --all --arch <new_arch> --model dummy
-```
+## New Architecture Layer
 
-## 如何接入真实 LLM
+`vkbench/core/arch.py` remains unchanged for compatibility.
 
-1. 新建 adapter（可参考 `vkbench/models/base.py`）：
-   - 实现 `generate(task_spec, arch_spec, seed, attempt_id) -> str`
-2. 在 `vkbench/core/runner.py` 的 `get_model_adapter()` 注册新 adapter。
-3. 保证返回文本是合法 DSL。
+`vkbench/core/arch_v2.py` adds layered definitions:
 
-当前 `vkbench/models/openai_stub.py` 为占位实现，可在其中接入真实 API 调用逻辑。
+- `compute`: SIMD width, issue width, tensor-core knobs
+- `memory`: DRAM bandwidth/latency, L2/SMEM/REG sizes
+- `execution`: warp size, SM count, occupancy knobs
+- `scheduling`: scoreboard / OOO issue switches
 
-## 可复现实验脚本
+Built-in `ArchSpecV2` presets include:
+
+- legacy mapped presets: `simd8_spad4k`, `simd16_spad4k`, `simd16_spad16k`
+- industrial-style presets: `gpu_like_sm80`, `tpu_like_v4`, `npu_like_edge`
+
+## IR and Backends
+
+### IR
+
+Minimal IR is defined in `vkbench/ir/types.py`:
+
+- `ProgramIR`
+- `KernelIR`
+- `OpIR`
+
+### Backends
+
+`vkbench/backends/base.py` defines backend interface:
+
+- `compile(program, arch, arch_v2) -> CompiledProgram`
+- `run(compiled, inputs, outputs, params) -> BackendRunResult`
+
+Backends:
+
+- `interp`: wraps existing DSL interpreter path
+- `pipeline`: structured cycle model over IR; supports a subset of ops
+  - can minimally translate simple DSL elementwise-add pattern to IR
+  - unsupported opcodes raise clear `NotImplementedError`
+
+## New Tasks
+
+New YAML tasks in `vkbench/tasks/`:
+
+- `sdpa_small.yaml`
+- `flashattn_fwd_small.yaml`
+- `ffn_swiglu_small.yaml`
+- `fused_rmsnorm_residual.yaml`
+
+References are implemented in `vkbench/reference/ops.py`.
+Baseline DSL files are in `vkbench/baselines/`.
+
+## Model Adapters
+
+Model adapter contract now supports both DSL and IR output:
+
+- return DSL string
+- or return `ModelGeneration(program=<ProgramIR>, program_format="ir")`
+
+Built-in adapters:
+
+- `dummy`
+- `dummy_ir`
+- `openai_stub`
+
+## Repro Script
 
 ```bash
 bash scripts/repro.sh
 ```
 
-会固定 seed，依次在 3 个 arch 上跑全任务，并把结果写到 `artifacts/`。
+## Tests
 
-## 项目结构
-
-```text
-vkbench/
-  core/         # arch/task/runner/results
-  sim/          # DSL parser + interpreter + cycles + machine
-  models/       # adapter interface + dummy + stub
-  tasks/        # task yaml
-  baselines/    # baseline dsl
-tests/
+```bash
+pytest -q
 ```
 
 ## License

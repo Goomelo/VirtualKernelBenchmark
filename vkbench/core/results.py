@@ -25,6 +25,8 @@ class EvalRecord:
     contrarian_arch_hash: str | None = None
     signature: Dict[str, Any] | None = None
     scores: Dict[str, Any] | None = None
+    variant: Dict[str, Any] | None = None
+    plan: Dict[str, Any] | None = None
 
     def to_json(self) -> Dict[str, Any]:
         payload: Dict[str, Any] = {
@@ -52,6 +54,10 @@ class EvalRecord:
             payload["signature"] = self.signature
         if self.scores is not None:
             payload["scores"] = self.scores
+        if self.variant is not None:
+            payload["variant"] = self.variant
+        if self.plan is not None:
+            payload["plan"] = self.plan
         return payload
 
 
