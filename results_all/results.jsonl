@@ -1,5 +1,0 @@
-{"task": "elementwise_add", "arch": "simd8_spad4k", "model": "dummy", "trial_id": 0, "correct": true, "cycles": 752.0, "speedup": 1.0, "error": null, "timestamp": "2026-03-03T07:52:03.956243+00:00"}
-{"task": "matmul_small", "arch": "simd8_spad4k", "model": "dummy", "trial_id": 0, "correct": true, "cycles": 316672.0, "speedup": 1.0, "error": null, "timestamp": "2026-03-03T07:52:04.964642+00:00"}
-{"task": "reduce_sum", "arch": "simd8_spad4k", "model": "dummy", "trial_id": 0, "correct": true, "cycles": 306.0, "speedup": 1.0, "error": null, "timestamp": "2026-03-03T07:52:05.975811+00:00"}
-{"task": "relu", "arch": "simd8_spad4k", "model": "dummy", "trial_id": 0, "correct": true, "cycles": 504.0, "speedup": 1.0, "error": null, "timestamp": "2026-03-03T07:52:05.980241+00:00"}
-{"task": "rmsnorm", "arch": "simd8_spad4k", "model": "dummy", "trial_id": 0, "correct": true, "cycles": 1094.0, "speedup": 1.0, "error": null, "timestamp": "2026-03-03T07:52:05.986847+00:00"}
