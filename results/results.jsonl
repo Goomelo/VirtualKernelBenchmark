@@ -1,0 +1,1 @@
+{"task": "elementwise_add", "arch": "simd8_spad4k", "model": "dummy", "trial_id": 0, "correct": true, "cycles": 752.0, "speedup": 1.0, "error": null, "timestamp": "2026-03-03T07:51:51.780096+00:00"}

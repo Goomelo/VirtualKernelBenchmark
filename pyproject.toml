@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vkbench"
+version = "0.1.0"
+description = "Virtual Kernel Bench: evaluate LLM-generated kernels on a lightweight virtual hardware simulator."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "vkbench contributors" }]
+dependencies = [
+  "numpy>=1.26",
+  "PyYAML>=6.0",
+  "typer>=0.12",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+]
+
+[project.scripts]
+vkbench = "vkbench.cli:app"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["vkbench*"]
+
+[tool.setuptools.package-data]
+vkbench = ["tasks/*.yaml", "baselines/*.dsl", "kernels/.gitkeep"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

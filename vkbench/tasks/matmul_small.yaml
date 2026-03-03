@@ -1,0 +1,24 @@
+name: matmul_small
+description: Small dense matmul C = A @ B
+inputs:
+  - name: A
+    shape: [m, k]
+    dtype: float32
+    generator: normal
+  - name: B
+    shape: [k, n]
+    dtype: float32
+    generator: normal
+outputs:
+  - name: C
+    shape: [m, n]
+    dtype: float32
+reference: matmul_small
+baseline_kernel: matmul_small.dsl
+metrics:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+params:
+  m: [16]
+  n: [16]
+  k: [16]

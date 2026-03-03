@@ -1,0 +1,18 @@
+name: reduce_sum
+description: Scalar reduction out = sum(x)
+inputs:
+  - name: x
+    shape: [n]
+    dtype: float32
+    generator: normal
+outputs:
+  - name: out
+    shape: [1]
+    dtype: float32
+reference: reduce_sum
+baseline_kernel: reduce_sum.dsl
+metrics:
+  atol: 1.0e-5
+  rtol: 1.0e-4
+params:
+  n: [32, 64]

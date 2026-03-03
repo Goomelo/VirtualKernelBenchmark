@@ -1,0 +1,22 @@
+name: elementwise_add
+description: Vector elementwise add, y = x + y_in
+inputs:
+  - name: x
+    shape: [n]
+    dtype: float32
+    generator: normal
+  - name: y_in
+    shape: [n]
+    dtype: float32
+    generator: normal
+outputs:
+  - name: y
+    shape: [n]
+    dtype: float32
+reference: elementwise_add
+baseline_kernel: elementwise_add.dsl
+metrics:
+  atol: 1.0e-5
+  rtol: 1.0e-4
+params:
+  n: [32, 64]

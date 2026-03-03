@@ -1,0 +1,23 @@
+name: rmsnorm
+description: RMSNorm y = x / sqrt(mean(x^2) + eps) * weight
+inputs:
+  - name: x
+    shape: [n]
+    dtype: float32
+    generator: normal
+  - name: weight
+    shape: [n]
+    dtype: float32
+    generator: uniform
+outputs:
+  - name: y
+    shape: [n]
+    dtype: float32
+reference: rmsnorm
+baseline_kernel: rmsnorm.dsl
+metrics:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+params:
+  n: [32, 64]
+  eps: 1.0e-5
